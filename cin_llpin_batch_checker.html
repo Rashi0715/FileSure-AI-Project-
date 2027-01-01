@@ -1,0 +1,1071 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0f172a">
+  <title>CIN &amp; LLPIN Batch Checker — Compact Indian Compliance Utility</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root { color-scheme: light; }
+    body {
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+    .drop-active {
+      border-color: #2563eb !important;
+      background-color: #eff6ff !important;
+    }
+    .focus-ring:focus-visible {
+      outline: 2px solid #3b82f6;
+      outline-offset: 1px;
+    }
+    /* Custom crisp tooltips for icon toolbar buttons */
+    .icon-btn {
+      position: relative;
+    }
+    .icon-btn::after {
+      content: attr(data-tooltip);
+      position: absolute;
+      bottom: calc(100% + 6px);
+      left: 50%;
+      transform: translateX(-50%) translateY(2px);
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 1.2;
+      padding: 4px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s ease, transform 0.15s ease;
+      z-index: 40;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.25);
+    }
+    .icon-btn:hover::after,
+    .icon-btn:focus-visible::after {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    @media (hover: none) {
+      .icon-btn::after { display: none; }
+    }
+    /* Rich floating popover for error/warning counts */
+    #issueTooltip {
+      position: fixed;
+      z-index: 60;
+      max-width: 340px;
+      width: calc(100vw - 24px);
+      pointer-events: none;
+      transition: opacity 0.12s ease;
+    }
+    /* Slim scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-800 antialiased">
+
+  <!-- 1. ULTRA-COMPACT SINGLE-LINE HEADER -->
+  <header class="sticky top-0 z-30 border-b border-slate-800 bg-slate-950 text-white shadow-sm">
+    <div class="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:px-4">
+      <div class="flex min-w-0 items-center gap-2">
+        <div class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-blue-600 text-white">
+          <svg viewBox="0 0 24 24" fill="none" class="h-3.5 w-3.5" stroke="currentColor" stroke-width="2.4">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>
+          </svg>
+        </div>
+        <h1 class="truncate text-sm font-bold tracking-tight sm:text-base">CIN &amp; LLPIN Checker</h1>
+        <span class="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-300">
+          <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>Local
+        </span>
+      </div>
+      <div class="flex shrink-0 items-center gap-1.5">
+        <button id="helpBtn" type="button" class="focus-ring inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs font-medium text-slate-200 transition hover:bg-slate-800 hover:text-white" aria-label="Open Help and Guide">
+          <svg viewBox="0 0 24 24" fill="none" class="h-3.5 w-3.5 text-blue-400" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="9"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3m.08 4h.01"/>
+          </svg>
+          <span class="hidden sm:inline">Help / Guide</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl space-y-2 px-2 py-2 sm:px-4 sm:py-3">
+
+    <!-- 2. COLLAPSIBLE INPUT SECTION -->
+    <section id="inputSection" class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <!-- Slim Toggle Bar (visible when collapsed or always clickable to toggle) -->
+      <button id="inputToggleBar" type="button" class="focus-ring hidden w-full items-center justify-between gap-2 bg-slate-50 px-3 py-1.5 text-left text-xs font-medium text-slate-700 transition hover:bg-slate-100" aria-expanded="true">
+        <div class="flex min-w-0 items-center gap-2">
+          <svg viewBox="0 0 24 24" fill="none" class="h-3.5 w-3.5 shrink-0 text-blue-600" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Z"/>
+          </svg>
+          <span id="inputToggleText" class="truncate font-semibold text-slate-800">Edit Input / Add More</span>
+        </div>
+        <span class="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-blue-700">
+          Expand
+          <svg id="inputChevron" viewBox="0 0 24 24" fill="none" class="h-3.5 w-3.5 transition-transform" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/>
+          </svg>
+        </span>
+      </button>
+
+      <!-- Collapsible Input Body -->
+      <div id="inputBody" class="p-2.5 sm:p-3">
+        <div id="dropZone" class="rounded-lg border border-dashed border-slate-300 bg-slate-50/40 transition">
+          <textarea
+            id="pasteInput"
+            rows="4"
+            class="focus-ring mono block w-full resize-y rounded-lg bg-transparent p-2.5 text-xs leading-relaxed text-slate-800 placeholder:font-sans placeholder:text-slate-400 sm:text-sm"
+            placeholder="Paste CINs or LLPINs here (one per line) — or drag &amp; drop a .csv / .txt file directly onto this box..."
+          ></textarea>
+        </div>
+
+        <!-- ALL 5 ACTIONS IN ONE COMPACT HORIZONTAL LINE OF ICON BUTTONS -->
+        <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1.5" role="toolbar" aria-label="Input actions">
+            <!-- 1. Validate Pasted Rows -->
+            <button id="validateBtn" type="button" data-tooltip="Validate pasted rows (replaces batch)" title="Validate pasted rows (replaces batch)" class="icon-btn focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 active:scale-[0.98]">
+              <svg viewBox="0 0 24 24" fill="none" class="h-4 w-4" stroke="currentColor" stroke-width="2.2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 0 1 0 1.972l-11.54 6.347a1.125 1.125 0 0 1-1.667-.986V5.653Z"/>
+              </svg>
+              <span class="hidden sm:inline">Validate</span>
+            </button>
+
+            <!-- 2. Append to Current Batch -->
+            <button id="appendBtn" type="button" data-tooltip="Append to current batch" title="Append to current batch" class="icon-btn focus-ring inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 transition hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700">
+              <svg viewBox="0 0 24 24" fill="none" class="h-4 w-4" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
+              </svg>
+              <span class="sr-only">Append to current batch</span>
+            </button>
+
+            <!-- 3. Choose File (.csv / .txt) -->
+            <label data-tooltip="Upload .csv / .txt file" title="Upload .csv / .txt file" class="icon-btn focus-ring inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 transition hover:border-indigo-400 hover:bg-indigo-50 hover:text-indigo-700">
+              <svg viewBox="0 0 24 24" fill="none" class="h-4 w-4" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5"/>
+              </svg>
+              <input id="fileInput" type="file" accept=".csv,.txt,text/csv,text/plain" class="sr-only">
+              <span class="sr-only">Choose file</span>
+            </label>
+
+            <!-- 4. Load Sample Data -->
+            <button id="loadSampleBtn" type="button" data-tooltip="Load sample Indian CIN/LLPIN data" title="Load sample Indian CIN/LLPIN data" class="icon-btn focus-ring inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 transition hover:border-amber-400 hover:bg-amber-50 hover:text-amber-700">
+              <svg viewBox="0 0 24 24" fill="none" class="h-4 w-4" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09ZM18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 0-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 0 0 2.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 0 0 2.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 0 0-2.456 2.456Z"/>
+              </svg>
+              <span class="sr-only">Load sample data</span>
+            </button>
+
+            <!-- 5. Clear All -->
+            <button id="clearBtn" type="button" data-tooltip="Clear all input and results" title="Clear all input and results" class="icon-btn focus-ring inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 transition hover:border-rose-400 hover:bg-rose-50 hover:text-rose-700">
+              <svg viewBox="0 0 24 24" fill="none" class="h-4 w-4" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0"/>
+              </svg>
+              <span class="sr-only">Clear all</span>
+            </button>
+          </div>
+
+          <div class="flex min-w-0 items-center gap-2 text-[11px] text-slate-500">
+            <span id="pasteFeedback" class="truncate" aria-live="polite">Ready · Paste IDs or drop CSV/TXT</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. THIN-LINE STICKY SUMMARY BAR -->
+    <section id="summaryBar" class="sticky top-[49px] z-20 flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-slate-200 bg-white/95 px-2.5 py-1.5 shadow-sm backdrop-blur" aria-label="Batch summary filters">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button data-status="all" type="button" class="summary-pill focus-ring inline-flex items-center gap-1 rounded-full border border-slate-300 bg-slate-900 px-2.5 py-0.5 text-[11px] font-semibold text-white transition">
+          Total <span id="totalCount" class="mono tabular-nums">0</span>
+        </button>
+        <button data-status="invalid" type="button" class="summary-pill focus-ring inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700 transition hover:bg-rose-100">
+          <span class="h-1.5 w-1.5 rounded-full bg-rose-500"></span>
+          Errors <span id="invalidCount" class="mono tabular-nums">0</span>
+        </button>
+        <button data-status="warning" type="button" class="summary-pill focus-ring inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 transition hover:bg-amber-100">
+          <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
+          Warnings <span id="warningCount" class="mono tabular-nums">0</span>
+        </button>
+        <button data-status="valid" type="button" class="summary-pill focus-ring inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-100">
+          <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+          Valid <span id="validCount" class="mono tabular-nums">0</span>
+        </button>
+        <button data-status="duplicate" type="button" class="summary-pill focus-ring inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 transition hover:bg-indigo-100">
+          Duplicates <span id="duplicateCount" class="mono tabular-nums">0</span>
+        </button>
+      </div>
+      <div class="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-medium text-slate-500" title="Live MCA registry API is not connected; all checks are local format &amp; code validations.">
+        <span class="h-1.5 w-1.5 rounded-full bg-slate-400"></span>
+        MCA Checked: <span class="mono font-semibold text-slate-700">0</span> <span class="hidden sm:inline">(Offline)</span>
+      </div>
+    </section>
+
+    <!-- 4. MAXIMIZED RESULTS AREA (COMPACT TOOLBAR + COLLAPSIBLE ACCORDIONS) -->
+    <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <!-- Compact Toolbar -->
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/70 px-2.5 py-2">
+        <div class="flex flex-1 flex-wrap items-center gap-1.5 min-w-[200px]">
+          <div class="relative flex-1 min-w-[140px] max-w-xs">
+            <svg viewBox="0 0 24 24" class="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/>
+            </svg>
+            <input id="searchInput" type="search" placeholder="Search ID, state, error..." class="focus-ring h-7.5 w-full rounded-lg border border-slate-300 bg-white py-1 pl-8 pr-2 text-xs placeholder:text-slate-400" disabled>
+          </div>
+          <select id="typeFilter" class="focus-ring rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700" disabled aria-label="Filter by identifier type">
+            <option value="all">All types</option>
+            <option value="CIN">CIN</option>
+            <option value="LLPIN">LLPIN</option>
+            <option value="Unknown">Unknown</option>
+          </select>
+          <select id="sortOrder" class="focus-ring rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700" disabled aria-label="Sort results">
+            <option value="severity">Errors &amp; Warnings first</option>
+            <option value="row">Input row order</option>
+          </select>
+        </div>
+
+        <!-- Toolbar Action Icons -->
+        <div class="flex items-center gap-1">
+          <button id="expandAllBtn" type="button" data-tooltip="Expand all rows" title="Expand all rows" class="icon-btn focus-ring inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-600 transition hover:bg-slate-100 disabled:opacity-40" disabled>
+            <svg viewBox="0 0 24 24" fill="none" class="h-3.5 w-3.5" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15"/>
+            </svg>
+          </button>
+          <button id="collapseAllBtn" type="button" data-tooltip="Collapse all rows" title="Collapse all rows" class="icon-btn focus-ring inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-600 transition hover:bg-slate-100 disabled:opacity-40" disabled>
+            <svg viewBox="0 0 24 24" fill="none" class="h-3.5 w-3.5" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 9V4.5M9 9H4.5M9 9 3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5m0-4.5 5.25 5.25"/>
+            </svg>
+          </button>
+          <span class="mx-0.5 h-4 w-px bg-slate-300"></span>
+          <button id="copyVisibleBtn" type="button" data-tooltip="Copy visible IDs" title="Copy visible IDs" class="icon-btn focus-ring inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-600 transition hover:bg-slate-100 disabled:opacity-40" disabled>
+            <svg viewBox="0 0 24 24" fill="none" class="h-3.5 w-3.5" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 0 1-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 0 1 1.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 0 0-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 0 1-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 0 0-3.375-3.375h-1.5a1.125 1.125 0 0 1-1.125-1.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H9.75"/>
+            </svg>
+          </button>
+          <button id="exportCsvBtn" type="button" data-tooltip="Export CSV report" title="Export CSV report" class="icon-btn focus-ring inline-flex h-7 items-center gap-1 rounded-md border border-slate-300 bg-white px-2 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-40" disabled>
+            <svg viewBox="0 0 24 24" fill="none" class="h-3.5 w-3.5" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"/>
+            </svg>
+            <span class="hidden sm:inline">CSV</span>
+          </button>
+          <button id="exportJsonBtn" type="button" data-tooltip="Export JSON report" title="Export JSON report" class="icon-btn focus-ring inline-flex h-7 items-center gap-1 rounded-md border border-slate-300 bg-white px-2 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-40" disabled>
+            <span class="mono text-[10px] font-bold">{}</span>
+            <span class="hidden sm:inline">JSON</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Accordion Results List -->
+      <div id="resultsList" class="divide-y divide-slate-200">
+        <div class="px-4 py-10 text-center">
+          <p class="text-sm font-medium text-slate-600">No records validated yet</p>
+          <p class="mt-1 text-xs text-slate-400">Paste CINs/LLPINs above, upload a CSV/TXT file, or click the <span class="font-semibold text-slate-600">Sparkles</span> icon to load sample data.</p>
+        </div>
+      </div>
+
+      <!-- Slim Pagination Footer -->
+      <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50/70 px-3 py-1.5 text-[11px] text-slate-500">
+        <span id="pageInfo">0 results</span>
+        <div class="flex items-center gap-1.5">
+          <select id="pageSize" class="focus-ring rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[11px]" aria-label="Rows per page">
+            <option value="25">25 / pg</option>
+            <option value="50" selected>50 / pg</option>
+            <option value="100">100 / pg</option>
+          </select>
+          <button id="prevBtn" type="button" class="focus-ring rounded border border-slate-300 bg-white px-2 py-0.5 font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40" disabled>Prev</button>
+          <span id="pageNumber" class="mono min-w-10 text-center text-slate-700">0/0</span>
+          <button id="nextBtn" type="button" class="focus-ring rounded border border-slate-300 bg-white px-2 py-0.5 font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40" disabled>Next</button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="pb-2 text-center text-[10px] text-slate-400">
+      100% client-side · No data leaves your browser · Structural MCA format validation only (not a live MCA lookup)
+    </footer>
+  </main>
+
+  <!-- RICH FLOATING HOVER TOOLTIP FOR ERROR/WARNING COUNTS -->
+  <div id="issueTooltip" class="hidden rounded-xl border border-slate-700 bg-slate-900 p-3 text-xs text-slate-100 shadow-2xl opacity-0"></div>
+
+  <!-- HELP / GUIDE MODAL -->
+  <div id="helpModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 p-3 backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="helpModalTitle">
+    <div class="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-200 bg-slate-950 px-4 py-3 text-white">
+        <div class="flex items-center gap-2">
+          <svg viewBox="0 0 24 24" fill="none" class="h-4 w-4 text-blue-400" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="9"/><path stroke-linecap="round" stroke-linejoin="round" d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3m.08 4h.01"/>
+          </svg>
+          <h2 id="helpModalTitle" class="text-sm font-bold">Help &amp; User Guide — CIN &amp; LLPIN Checker</h2>
+        </div>
+        <button id="closeHelpBtn" type="button" class="focus-ring rounded-md p-1 text-slate-400 hover:bg-slate-800 hover:text-white" aria-label="Close help dialog">
+          <svg viewBox="0 0 24 24" fill="none" class="h-4 w-4" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div class="space-y-4 overflow-y-auto p-4 text-xs leading-relaxed text-slate-700 sm:text-sm">
+        <div>
+          <h3 class="font-semibold text-slate-900">1. What this utility does</h3>
+          <p class="mt-1">Validates Indian <strong>Corporate Identity Numbers (CIN — 21 characters)</strong> and <strong>Limited Liability Partnership Identification Numbers (LLPIN — AAA-1234)</strong> locally in your browser. Errors and Warnings are automatically sorted to the top so compliance, operations, and data-entry teams can fix issues immediately.</p>
+        </div>
+        <div>
+          <h3 class="font-semibold text-slate-900">2. Toolbar actions explained</h3>
+          <ul class="mt-1.5 space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+            <li><strong class="text-blue-700">Validate (Play icon):</strong> Replaces the current batch with the pasted text, runs all checks, and auto-collapses the input area to maximize results.</li>
+            <li><strong class="text-slate-900">Append (+ icon):</strong> Adds pasted rows to your existing batch without clearing previous results.</li>
+            <li><strong class="text-indigo-700">Upload File (Upload icon):</strong> Imports a <span class="mono">.csv</span> or <span class="mono">.txt</span> file (auto-detects header names like CIN, LLPIN, Identifier, or Number).</li>
+            <li><strong class="text-amber-700">Sample Data (Sparkles icon):</strong> Loads a realistic Indian dataset with valid, warning (legacy state/missing hyphen), duplicate, and invalid IDs.</li>
+            <li><strong class="text-rose-700">Clear All (Trash icon):</strong> Resets input, filters, and all validation results.</li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="font-semibold text-slate-900">3. Understanding Issues &amp; Ownership</h3>
+          <p class="mt-1">Hover over (or tap on mobile) any <span class="rounded bg-rose-100 px-1.5 py-0.5 text-[11px] font-semibold text-rose-700">error</span> or <span class="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800">warning</span> badge in a row header to view the <strong>Issue</strong>, <strong>How to Fix</strong>, and <strong>Action Owner</strong>. Click any row to expand its full decoded fields and finding cards.</p>
+        </div>
+        <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
+          <strong>MCA Verification Disclaimer:</strong> This tool performs local structural and rule-based checks only. It does <em>not</em> connect to the live Ministry of Corporate Affairs (MCA) portal. A “Valid” badge confirms format accuracy—always verify active/struck-off status and entity existence on the official MCA portal for legal or regulatory filings.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="pointer-events-none fixed bottom-4 right-4 z-50 translate-y-3 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white opacity-0 shadow-xl transition" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  const STATE_CODES = new Set([
+    "AN","AP","AR","AS","BR","CG","CH","DD","DH","DL","GA","GJ","HR","HP",
+    "JK","JH","KA","KL","LD","MP","MH","MN","ML","MZ","NL","OD","PB","PY",
+    "RJ","SK","TN","TG","TR","UP","UK","UA","WB","TS"
+  ]);
+
+  const STATE_NAMES = {
+    AN:"Andaman & Nicobar Islands", AP:"Andhra Pradesh", AR:"Arunachal Pradesh",
+    AS:"Assam", BR:"Bihar", CG:"Chhattisgarh", CH:"Chandigarh",
+    DD:"Daman & Diu (Legacy)", DH:"Dadra & Nagar Haveli and Daman & Diu",
+    DL:"Delhi", GA:"Goa", GJ:"Gujarat", HR:"Haryana", HP:"Himachal Pradesh",
+    JK:"Jammu & Kashmir", JH:"Jharkhand", KA:"Karnataka", KL:"Kerala",
+    LD:"Lakshadweep", MP:"Madhya Pradesh", MH:"Maharashtra", MN:"Manipur",
+    ML:"Meghalaya", MZ:"Mizoram", NL:"Nagaland", OD:"Odisha", PB:"Punjab",
+    PY:"Puducherry", RJ:"Rajasthan", SK:"Sikkim", TN:"Tamil Nadu",
+    TG:"Telangana", TS:"Telangana (Legacy)", TR:"Tripura", UP:"Uttar Pradesh",
+    UK:"Uttarakhand", UA:"Uttarakhand (Legacy)", WB:"West Bengal"
+  };
+
+  const COMPANY_TYPES = new Set([
+    "PTC","PLC","OPC","NPL","GOI","SGC","FLC","FTC","GAP","GAT","ULL","ULT"
+  ]);
+
+  const COMPANY_TYPE_LABELS = {
+    PTC:"Private Limited", PLC:"Public Limited", OPC:"One Person Company",
+    NPL:"Not-for-Profit / Sec 8", GOI:"Govt. of India", SGC:"State Govt. Company",
+    FLC:"Foreign Company", FTC:"Foreign Trade Co.", GAP:"General Assoc. (Public)",
+    GAT:"General Assoc. (Private)", ULL:"Unlimited Liability", ULT:"Unlimited"
+  };
+
+  let records = [];
+  let expandedIds = new Set();
+  let activeStatusFilter = "all";
+  let currentPage = 1;
+  let nextId = 1;
+  let toastTimer;
+
+  const $ = (id) => document.getElementById(id);
+  const escapeHtml = (v) => String(v ?? "").replace(/[&<>"']/g, ch => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  })[ch]);
+
+  function notify(msg) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.classList.remove("opacity-0", "translate-y-3");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.add("opacity-0", "translate-y-3"), 2200);
+  }
+
+  function setInputCollapsed(collapsed) {
+    const body = $("inputBody");
+    const bar = $("inputToggleBar");
+    const text = $("inputToggleText");
+    if (collapsed) {
+      body.classList.add("hidden");
+      bar.classList.remove("hidden");
+      bar.classList.add("flex");
+      bar.setAttribute("aria-expanded", "false");
+      text.textContent = `Edit Input / Add More (${records.length.toLocaleString()} row${records.length === 1 ? "" : "s"} loaded)`;
+    } else {
+      body.classList.remove("hidden");
+      bar.classList.add("hidden");
+      bar.classList.remove("flex");
+      bar.setAttribute("aria-expanded", "true");
+    }
+  }
+
+  function classify(value) {
+    const s = value.replace(/\s+/g, "");
+    if (/^[A-Z]{3}-?[0-9]{4}$/.test(s)) return "LLPIN";
+    if (s.length === 21 || /^[LU]/.test(s) || /^[A-Z0-9]{15,21}$/.test(s)) return "CIN";
+    return "Unknown";
+  }
+
+  function makeFinding(severity, issue, fix, owner) {
+    return { severity, issue, fix, owner };
+  }
+
+  function validateCIN(s) {
+    const errors = [], warnings = [], decoded = {};
+
+    if (s.length !== 21) {
+      errors.push(makeFinding(
+        "error",
+        `CIN must be exactly 21 characters (received ${s.length}).`,
+        "Verify the complete 21-character CIN from the Certificate of Incorporation or invoice.",
+        "Data Entry / Operations"
+      ));
+    }
+
+    if (s.length >= 1 && !/[LU]/.test(s[0])) {
+      errors.push(makeFinding(
+        "error",
+        `Invalid listing status "${s[0]}" at position 1; must be L (Listed) or U (Unlisted).`,
+        "Replace position 1 with 'L' for listed entities or 'U' for unlisted entities.",
+        "Compliance / CS Team"
+      ));
+    } else if (s.length >= 1) {
+      decoded["Listing Status"] = s[0] === "L" ? "L (Listed)" : "U (Unlisted)";
+    }
+
+    if (s.length >= 6) {
+      if (!/^\d{5}$/.test(s.slice(1, 6))) {
+        errors.push(makeFinding(
+          "error",
+          `Industry NIC code "${s.slice(1, 6)}" (positions 2–6) must be 5 digits.`,
+          "Correct characters 2–6 to the valid 5-digit numeric NIC code.",
+          "Data Entry / Operations"
+        ));
+      } else {
+        decoded["Industry Code (NIC)"] = s.slice(1, 6);
+      }
+    } else if (s.length > 1) {
+      errors.push(makeFinding("error", "Industry code is incomplete (5 digits required at positions 2–6).", "Provide the full 21-character CIN.", "Data Entry / Operations"));
+    }
+
+    if (s.length >= 8) {
+      const state = s.slice(6, 8);
+      if (!/^[A-Z]{2}$/.test(state)) {
+        errors.push(makeFinding("error", `State/UT code "${state}" (positions 7–8) must be 2 letters.`, "Enter a valid 2-letter MCA state/UT code (e.g., MH, DL, KA).", "Data Entry / Operations"));
+      } else if (!STATE_CODES.has(state)) {
+        errors.push(makeFinding("error", `Unrecognized MCA state/UT code "${state}".`, "Confirm the correct registered state code on the MCA master data portal.", "Verify on MCA Portal"));
+      } else {
+        decoded["State / UT"] = `${state} — ${STATE_NAMES[state] || "Recognized"}`;
+        if (["UA", "TS", "DD"].includes(state)) {
+          warnings.push(makeFinding(
+            "warning",
+            `${state} is a legacy MCA state/UT code alias.`,
+            "Cross-check against the current MCA master data (e.g., UA→UK, TS→TG, DD→DH) if updating records.",
+            "Compliance / CS Team"
+          ));
+        }
+      }
+    }
+
+    if (s.length >= 12) {
+      const yearText = s.slice(8, 12);
+      if (!/^\d{4}$/.test(yearText)) {
+        errors.push(makeFinding("error", `Incorporation year "${yearText}" (positions 9–12) must be 4 digits.`, "Enter the 4-digit year of incorporation.", "Data Entry / Operations"));
+      } else {
+        const year = Number(yearText);
+        const nowYear = new Date().getFullYear();
+        decoded["Incorporation Year"] = String(year);
+        if (year === 0) {
+          errors.push(makeFinding("error", "Incorporation year cannot be 0000.", "Obtain the actual incorporation year from the entity's CoI.", "Entity / Client"));
+        } else if (year > nowYear) {
+          errors.push(makeFinding("error", `Incorporation year ${year} is in the future (current year: ${nowYear}).`, "Check for a typo in positions 9–12 and re-verify with the client.", "Entity / Client"));
+        } else if (year < 1850) {
+          warnings.push(makeFinding("warning", `Incorporation year ${year} is unusually old (before 1850).`, "Manually verify this historical entity record on the MCA portal.", "Verify on MCA Portal"));
+        }
+      }
+    }
+
+    if (s.length >= 15) {
+      const type = s.slice(12, 15);
+      if (!/^[A-Z]{3}$/.test(type)) {
+        errors.push(makeFinding("error", `Company type "${type}" (positions 13–15) must be 3 letters.`, "Use a valid 3-letter MCA classification code (e.g., PTC, PLC, OPC).", "Data Entry / Operations"));
+      } else if (!COMPANY_TYPES.has(type)) {
+        errors.push(makeFinding("error", `Company type code "${type}" is not in the standard MCA allow-list.`, "Verify the company classification code on the official MCA portal.", "Verify on MCA Portal"));
+      } else {
+        decoded["Company Type"] = `${type} (${COMPANY_TYPE_LABELS[type] || "Standard"})`;
+      }
+    }
+
+    if (s.length >= 21) {
+      const serial = s.slice(15, 21);
+      if (!/^\d{6}$/.test(serial)) {
+        errors.push(makeFinding("error", `Registration number "${serial}" (positions 16–21) must be 6 digits.`, "Replace characters 16–21 with the exact 6-digit RoC serial number.", "Data Entry / Operations"));
+      } else {
+        decoded["Registration Serial"] = serial;
+      }
+    }
+
+    return { errors, warnings, decoded };
+  }
+
+  function validateLLPIN(value) {
+    const errors = [], warnings = [], decoded = {};
+    let normalized = value;
+
+    if (/^[A-Z]{3}[0-9]{4}$/.test(value)) {
+      normalized = value.slice(0, 3) + "-" + value.slice(3);
+      warnings.push(makeFinding(
+        "warning",
+        "Hyphen missing in LLPIN; auto-normalized to AAA-1234 format.",
+        "Update the source spreadsheet/CRM with the standard hyphenated LLPIN format.",
+        "Data Entry / Operations"
+      ));
+    }
+
+    if (normalized.length !== 8) {
+      errors.push(makeFinding("error", `LLPIN must be 8 characters including hyphen (received ${normalized.length}).`, "Provide 3 letters, a hyphen, and 4 digits (e.g., AAA-1234).", "Data Entry / Operations"));
+    }
+    if (normalized.length >= 3 && !/^[A-Z]{3}$/.test(normalized.slice(0, 3))) {
+      errors.push(makeFinding("error", "LLPIN prefix (first 3 chars) must be letters.", "Verify the 3-letter LLPIN prefix from the LLP Incorporation Certificate.", "Entity / Client"));
+    }
+    if (normalized.length >= 4 && normalized[3] !== "-") {
+      errors.push(makeFinding("error", "LLPIN must contain a hyphen (-) after the 3rd letter.", "Insert a hyphen after the first 3 characters.", "Data Entry / Operations"));
+    }
+    if (normalized.length >= 8 && !/^\d{4}$/.test(normalized.slice(4, 8))) {
+      errors.push(makeFinding("error", "LLPIN suffix (last 4 chars) must be numeric digits.", "Verify the 4-digit LLPIN serial number.", "Entity / Client"));
+    }
+    if (/^[A-Z]{3}-\d{4}$/.test(normalized)) {
+      decoded["LLPIN Prefix"] = normalized.slice(0, 3);
+      decoded["Serial Number"] = normalized.slice(4, 8);
+    }
+
+    return { errors, warnings, decoded, normalized };
+  }
+
+  function validateOne(raw, sourceLine) {
+    const original = String(raw ?? "");
+    const trimmed = original.trim();
+    const upper = trimmed.toUpperCase();
+    const warnings = [], errors = [];
+    let decoded = {};
+
+    if (trimmed !== original) {
+      warnings.push(makeFinding("warning", "Leading or trailing whitespace was trimmed.", "Clean whitespace in your source file before future uploads.", "Data Entry / Operations"));
+    }
+    if (trimmed !== upper) {
+      warnings.push(makeFinding("warning", "Lowercase letters were converted to uppercase.", "Standardize identifier text to uppercase in the source system.", "Data Entry / Operations"));
+    }
+
+    let type = classify(upper);
+    let normalized = upper;
+
+    if (!trimmed) {
+      type = "Unknown";
+      errors.push(makeFinding("error", "Identifier is blank.", "Remove empty rows or enter a valid CIN/LLPIN.", "Data Entry / Operations"));
+    } else if (type === "CIN") {
+      const res = validateCIN(upper);
+      errors.push(...res.errors);
+      warnings.push(...res.warnings);
+      decoded = res.decoded;
+    } else if (type === "LLPIN") {
+      const res = validateLLPIN(upper);
+      errors.push(...res.errors);
+      warnings.push(...res.warnings);
+      decoded = res.decoded;
+      normalized = res.normalized;
+    } else {
+      errors.push(makeFinding(
+        "error",
+        "Unrecognized identifier format; expected a 21-character CIN or an LLPIN (AAA-1234).",
+        "Confirm whether this is a valid Indian company/LLP code or a non-MCA identifier (e.g., PAN/GSTIN).",
+        "Entity / Client"
+      ));
+    }
+
+    return {
+      id: nextId++,
+      line: sourceLine,
+      original,
+      normalized,
+      type,
+      errors,
+      warnings,
+      decoded,
+      duplicate: false,
+      duplicateOf: null,
+      status: errors.length ? "invalid" : (warnings.length ? "warning" : "valid")
+    };
+  }
+
+  function rebuildDuplicates() {
+    const firstByKey = new Map();
+    for (const row of records) {
+      row.duplicate = false;
+      row.duplicateOf = null;
+      const key = row.normalized.trim().toUpperCase();
+      if (!key) continue;
+      if (firstByKey.has(key)) {
+        row.duplicate = true;
+        row.duplicateOf = firstByKey.get(key);
+      } else {
+        firstByKey.set(key, row.line);
+      }
+    }
+  }
+
+  function addRows(values, append, autoCollapse = true) {
+    const nonEmpty = values.map(v => String(v ?? "")).filter(v => v.trim() !== "");
+    if (!append) {
+      records = [];
+      expandedIds.clear();
+      nextId = 1;
+    }
+    const startLine = records.length ? Math.max(...records.map(r => r.line)) + 1 : 1;
+    nonEmpty.forEach((v, idx) => records.push(validateOne(v, startLine + idx)));
+    rebuildDuplicates();
+    currentPage = 1;
+    if (autoCollapse && records.length > 0) setInputCollapsed(true);
+    render();
+    return nonEmpty.length;
+  }
+
+  function getFilteredAndSorted() {
+    const q = $("searchInput").value.trim().toLowerCase();
+    const typeFilter = $("typeFilter").value;
+    const sortOrder = $("sortOrder").value;
+
+    const filtered = records.filter(row => {
+      const matchType = typeFilter === "all" || row.type === typeFilter;
+      const matchStatus =
+        activeStatusFilter === "all" ||
+        (activeStatusFilter === "invalid" && row.errors.length > 0) ||
+        (activeStatusFilter === "warning" && row.warnings.length > 0) ||
+        (activeStatusFilter === "valid" && row.errors.length === 0) ||
+        (activeStatusFilter === "duplicate" && row.duplicate);
+      if (!matchType || !matchStatus) return false;
+      if (!q) return true;
+      const hay = [
+        row.original, row.normalized, row.type, row.status,
+        ...Object.values(row.decoded),
+        ...row.errors.map(f => `${f.issue} ${f.fix} ${f.owner}`),
+        ...row.warnings.map(f => `${f.issue} ${f.fix} ${f.owner}`)
+      ].join(" ").toLowerCase();
+      return hay.includes(q);
+    });
+
+    if (sortOrder === "severity") {
+      const rank = (r) => r.errors.length ? 0 : (r.warnings.length ? 1 : 2);
+      filtered.sort((a, b) => rank(a) - rank(b) || a.line - b.line);
+    } else {
+      filtered.sort((a, b) => a.line - b.line);
+    }
+
+    return filtered;
+  }
+
+  function updateSummaryPills() {
+    const total = records.length;
+    const invalid = records.filter(r => r.errors.length > 0).length;
+    const warning = records.filter(r => r.warnings.length > 0).length;
+    const valid = records.filter(r => r.errors.length === 0).length;
+    const duplicate = records.filter(r => r.duplicate).length;
+
+    $("totalCount").textContent = total;
+    $("invalidCount").textContent = invalid;
+    $("warningCount").textContent = warning;
+    $("validCount").textContent = valid;
+    $("duplicateCount").textContent = duplicate;
+
+    document.querySelectorAll(".summary-pill").forEach(btn => {
+      const s = btn.dataset.status;
+      const active = s === activeStatusFilter;
+      btn.classList.toggle("ring-2", active);
+      btn.classList.toggle("ring-offset-1", active);
+      btn.classList.toggle("ring-blue-500", active && s === "all");
+      btn.classList.toggle("ring-rose-500", active && s === "invalid");
+      btn.classList.toggle("ring-amber-500", active && s === "warning");
+      btn.classList.toggle("ring-emerald-500", active && s === "valid");
+      btn.classList.toggle("ring-indigo-500", active && s === "duplicate");
+    });
+  }
+
+  function render() {
+    updateSummaryPills();
+    const hasData = records.length > 0;
+    ["searchInput","typeFilter","sortOrder","expandAllBtn","collapseAllBtn","copyVisibleBtn","exportCsvBtn","exportJsonBtn"].forEach(id => {
+      $(id).disabled = !hasData;
+    });
+
+    const filtered = getFilteredAndSorted();
+    const pageSize = Number($("pageSize").value);
+    const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+    currentPage = Math.min(currentPage, pageCount);
+    const pageRows = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+
+    const listEl = $("resultsList");
+    if (!hasData) {
+      listEl.innerHTML = `<div class="px-4 py-10 text-center">
+        <p class="text-sm font-medium text-slate-600">No records validated yet</p>
+        <p class="mt-1 text-xs text-slate-400">Paste CINs/LLPINs above, upload a CSV/TXT file, or click the <span class="font-semibold text-slate-600">Sparkles</span> icon to load sample data.</p>
+      </div>`;
+    } else if (!pageRows.length) {
+      listEl.innerHTML = `<div class="px-4 py-8 text-center text-xs text-slate-500">No rows match the current filter or search query.</div>`;
+    } else {
+      listEl.innerHTML = pageRows.map(row => {
+        const isOpen = expandedIds.has(row.id);
+        const statusDot = row.errors.length
+          ? "bg-rose-500"
+          : (row.warnings.length ? "bg-amber-500" : "bg-emerald-500");
+        const statusBadge = row.errors.length
+          ? `<span class="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold uppercase text-rose-700 ring-1 ring-inset ring-rose-600/20">Invalid</span>`
+          : (row.warnings.length
+              ? `<span class="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-800 ring-1 ring-inset ring-amber-600/20">Warning</span>`
+              : `<span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-700 ring-1 ring-inset ring-emerald-600/20">Valid</span>`);
+
+        const errCountBadge = row.errors.length
+          ? `<button type="button" data-tooltip-row="${row.id}" data-tooltip-kind="error" class="issue-trigger rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-800 hover:bg-rose-200">${row.errors.length} err${row.errors.length > 1 ? "s" : ""}</button>`
+          : "";
+        const warnCountBadge = row.warnings.length
+          ? `<button type="button" data-tooltip-row="${row.id}" data-tooltip-kind="warning" class="issue-trigger rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900 hover:bg-amber-200">${row.warnings.length} warn</button>`
+          : "";
+        const dupBadge = row.duplicate
+          ? `<span class="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-600/20">Dup #${row.duplicateOf}</span>`
+          : "";
+
+        const decodedGrid = Object.keys(row.decoded).length
+          ? `<div class="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-6">${Object.entries(row.decoded).map(([k, v]) => `
+              <div class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5">
+                <div class="text-[10px] font-medium uppercase tracking-wide text-slate-400">${escapeHtml(k)}</div>
+                <div class="mt-0.5 truncate text-xs font-semibold text-slate-800" title="${escapeHtml(v)}">${escapeHtml(v)}</div>
+              </div>`).join("")}</div>`
+          : "";
+
+        const allFindings = [...row.errors, ...row.warnings];
+        const findingsHtml = allFindings.length
+          ? `<div class="mt-2 space-y-1.5">${allFindings.map(f => {
+              const isErr = f.severity === "error";
+              return `<div class="rounded-lg border ${isErr ? "border-rose-200 bg-rose-50/70" : "border-amber-200 bg-amber-50/70"} p-2.5 text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-1">
+                  <span class="font-bold uppercase tracking-wide text-[10px] ${isErr ? "text-rose-700" : "text-amber-800"}">${isErr ? "Error / Issue" : "Warning / Issue"}</span>
+                  <span class="rounded bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700 ring-1 ring-slate-200">Owner: ${escapeHtml(f.owner)}</span>
+                </div>
+                <p class="mt-1 font-medium text-slate-900">${escapeHtml(f.issue)}</p>
+                <p class="mt-0.5 text-slate-600"><strong class="text-slate-700">How to fix:</strong> ${escapeHtml(f.fix)}</p>
+              </div>`;
+            }).join("")}</div>`
+          : `<p class="mt-2 text-xs text-emerald-700 font-medium">All local format checks passed with no errors or warnings.</p>`;
+
+        const normCompare = row.normalized !== row.original
+          ? `<div class="mt-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-600">Original: <span class="mono line-through text-slate-400">${escapeHtml(row.original || "(blank)")}</span> → Normalized: <span class="mono font-semibold text-slate-900">${escapeHtml(row.normalized)}</span></div>`
+          : "";
+
+        return `<article class="transition ${row.errors.length ? "bg-rose-50/20" : (row.warnings.length ? "bg-amber-50/15" : "bg-white")}">
+          <!-- Slim Accordion Header -->
+          <div class="flex items-center justify-between gap-2 px-2.5 py-2 hover:bg-slate-50/90 sm:px-3">
+            <button type="button" data-toggle="${row.id}" class="focus-ring flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-left" aria-expanded="${isOpen}">
+              <span class="h-2 w-2 shrink-0 rounded-full ${statusDot}"></span>
+              <span class="mono w-6 shrink-0 text-[11px] text-slate-400">#${row.line}</span>
+              <span class="mono max-w-[200px] truncate text-xs font-bold text-slate-900 sm:max-w-xs sm:text-sm">${escapeHtml(row.normalized || "(blank)")}</span>
+              <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">${escapeHtml(row.type)}</span>
+              ${statusBadge}
+              ${dupBadge}
+              ${errCountBadge}
+              ${warnCountBadge}
+            </button>
+            <div class="flex shrink-0 items-center gap-1">
+              <button type="button" data-copy="${row.id}" title="Copy ID" class="focus-ring inline-flex h-6 w-6 items-center justify-center rounded border border-slate-200 bg-white text-slate-500 transition hover:border-slate-300 hover:text-slate-800" aria-label="Copy identifier">
+                <svg viewBox="0 0 24 24" fill="none" class="h-3 w-3" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 0 1-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75m9 10.5H9.375A1.125 1.125 0 0 1 8.25 16.5v-9a1.125 1.125 0 0 1 1.125-1.125h1.5m9 10.5h.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876"/>
+                </svg>
+              </button>
+              <button type="button" data-toggle="${row.id}" class="focus-ring inline-flex h-6 w-6 items-center justify-center rounded text-slate-400 hover:bg-slate-200/70 hover:text-slate-700" aria-label="Toggle row details">
+                <svg viewBox="0 0 24 24" fill="none" class="h-3.5 w-3.5 transition-transform ${isOpen ? "rotate-180" : ""}" stroke="currentColor" stroke-width="2.2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <!-- Expanded Body -->
+          <div class="${isOpen ? "block" : "hidden"} border-t border-slate-100 bg-white px-3 py-2.5 sm:px-4">
+            ${decodedGrid}
+            ${normCompare}
+            ${findingsHtml}
+          </div>
+        </article>`;
+      }).join("");
+    }
+
+    $("pageInfo").textContent = filtered.length
+      ? `${(currentPage - 1) * pageSize + 1}–${Math.min(currentPage * pageSize, filtered.length)} of ${filtered.length} shown (${records.length} total)`
+      : `0 matching · ${records.length} total`;
+    $("pageNumber").textContent = `${filtered.length ? currentPage : 0}/${filtered.length ? pageCount : 0}`;
+    $("prevBtn").disabled = currentPage <= 1 || !filtered.length;
+    $("nextBtn").disabled = currentPage >= pageCount || !filtered.length;
+  }
+
+  // Rich floating tooltip logic
+  const tooltipEl = $("issueTooltip");
+  function showIssueTooltip(trigger) {
+    const rowId = Number(trigger.dataset.tooltipRow);
+    const kind = trigger.dataset.tooltipKind;
+    const row = records.find(r => r.id === rowId);
+    if (!row) return;
+    const items = kind === "error" ? row.errors : row.warnings;
+    if (!items.length) return;
+
+    tooltipEl.innerHTML = `<div class="mb-1.5 flex items-center justify-between border-b border-slate-700 pb-1">
+      <span class="font-bold uppercase tracking-wide text-[10px] ${kind === "error" ? "text-rose-400" : "text-amber-400"}">${kind === "error" ? "Errors" : "Warnings"} (${items.length})</span>
+      <span class="mono text-[10px] text-slate-400">#${row.line}</span>
+    </div>` + items.map(f => `<div class="mb-2 last:mb-0">
+      <div class="font-semibold text-white">${escapeHtml(f.issue)}</div>
+      <div class="mt-0.5 text-slate-300"><span class="text-slate-400">Fix:</span> ${escapeHtml(f.fix)}</div>
+      <div class="mt-0.5 text-[10px] font-semibold text-blue-300">Action Owner: ${escapeHtml(f.owner)}</div>
+    </div>`).join("");
+
+    tooltipEl.classList.remove("hidden", "opacity-0");
+    const rect = trigger.getBoundingClientRect();
+    const ttRect = tooltipEl.getBoundingClientRect();
+    let left = rect.left + rect.width / 2 - ttRect.width / 2;
+    left = Math.max(12, Math.min(left, window.innerWidth - ttRect.width - 12));
+    let top = rect.bottom + 8;
+    if (top + ttRect.height > window.innerHeight - 12) {
+      top = Math.max(12, rect.top - ttRect.height - 8);
+    }
+    tooltipEl.style.left = `${left}px`;
+    tooltipEl.style.top = `${top}px`;
+  }
+  function hideIssueTooltip() {
+    tooltipEl.classList.add("opacity-0", "hidden");
+  }
+
+  $("resultsList").addEventListener("mouseover", e => {
+    const t = e.target.closest(".issue-trigger");
+    if (t) showIssueTooltip(t);
+  });
+  $("resultsList").addEventListener("mouseout", e => {
+    if (e.target.closest(".issue-trigger")) hideIssueTooltip();
+  });
+
+  // Accordion & Copy delegation
+  $("resultsList").addEventListener("click", e => {
+    const tip = e.target.closest(".issue-trigger");
+    if (tip) {
+      e.stopPropagation();
+      const rowId = Number(tip.dataset.tooltipRow);
+      expandedIds.has(rowId) ? expandedIds.delete(rowId) : expandedIds.add(rowId);
+      render();
+      return;
+    }
+    const copyBtn = e.target.closest("[data-copy]");
+    if (copyBtn) {
+      e.stopPropagation();
+      const row = records.find(r => r.id === Number(copyBtn.dataset.copy));
+      if (row) copyText(row.normalized);
+      return;
+    }
+    const toggleBtn = e.target.closest("[data-toggle]");
+    if (toggleBtn) {
+      const id = Number(toggleBtn.dataset.toggle);
+      expandedIds.has(id) ? expandedIds.delete(id) : expandedIds.add(id);
+      render();
+    }
+  });
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => notify("Copied to clipboard.")).catch(() => fallbackCopy(text));
+    } else {
+      fallbackCopy(text);
+    }
+  }
+  function fallbackCopy(text) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); notify("Copied to clipboard."); }
+    catch { notify("Clipboard copy blocked."); }
+    ta.remove();
+  }
+
+  // CSV / JSON export
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  function csvEsc(v) { return `"${String(v ?? "").replace(/"/g, '""')}"`; }
+
+  $("exportCsvBtn").addEventListener("click", () => {
+    const rows = getFilteredAndSorted();
+    if (!rows.length) return notify("No rows to export.");
+    const headers = ["line","original","normalized","type","status","duplicate","duplicate_of","errors","warnings","action_owners"];
+    const lines = rows.map(r => [
+      r.line, r.original, r.normalized, r.type, r.status, r.duplicate, r.duplicateOf ?? "",
+      r.errors.map(f => `${f.issue} (Fix: ${f.fix})`).join(" | "),
+      r.warnings.map(f => `${f.issue} (Fix: ${f.fix})`).join(" | "),
+      [...new Set([...r.errors, ...r.warnings].map(f => f.owner))].join(" | ")
+    ].map(csvEsc).join(","));
+    downloadBlob(new Blob(["\uFEFF" + [headers.join(","), ...lines].join("\r\n")], { type: "text/csv;charset=utf-8" }), "cin-llpin-report.csv");
+    notify("CSV report exported.");
+  });
+
+  $("exportJsonBtn").addEventListener("click", () => {
+    const rows = getFilteredAndSorted();
+    if (!rows.length) return notify("No rows to export.");
+    downloadBlob(new Blob([JSON.stringify({ generated_at: new Date().toISOString(), mca_checked: false, records: rows }, null, 2)], { type: "application/json" }), "cin-llpin-report.json");
+    notify("JSON report exported.");
+  });
+
+  // File parsing
+  function parseCSVLine(line) {
+    const out = []; let cur = "", q = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        if (q && line[i + 1] === '"') { cur += '"'; i++; }
+        else q = !q;
+      } else if (ch === "," && !q) { out.push(cur); cur = ""; }
+      else cur += ch;
+    }
+    out.push(cur);
+    return out;
+  }
+  async function handleFile(file) {
+    if (!file) return;
+    const ext = file.name.split(".").pop().toLowerCase();
+    if (!["csv", "txt"].includes(ext)) return notify("Only .csv and .txt files are supported.");
+    try {
+      const text = await file.text();
+      let values;
+      if (ext === "csv") {
+        const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter(l => l.trim() !== "");
+        if (!lines.length) return notify("File is empty.");
+        const first = parseCSVLine(lines[0]).map(v => v.trim().toLowerCase());
+        const idx = first.findIndex(v => ["cin","llpin","identifier","number","registration number","registration_number"].includes(v));
+        const col = idx >= 0 ? idx : 0;
+        values = lines.slice(idx >= 0 ? 1 : 0).map(l => parseCSVLine(l)[col] ?? "");
+      } else {
+        values = text.split(/\r?\n/);
+      }
+      const count = addRows(values, true, true);
+      $("pasteFeedback").textContent = `Imported ${count} rows from ${file.name}`;
+      notify(`${count} rows imported from ${file.name}.`);
+    } catch {
+      notify("Could not read file.");
+    }
+  }
+
+  // Sample dataset
+  const sampleData = [
+    "L17110MH1973PLC019786",
+    "U72900KA2021PTC145678",
+    "AAA-1234",
+    "abc1234",
+    "  l12345dl2020plc123456  ",
+    "U54321TS2015PTC123456",
+    "U12345UA2012PTC123456",
+    "L12A45XX2035XYZ12345A",
+    "ABC-12A4",
+    "L17110MH1973PLC019786",
+    "TOO-SHORT",
+    "XYZ-9876"
+  ];
+
+  // Event bindings
+  $("inputToggleBar").addEventListener("click", () => setInputCollapsed(false));
+  $("loadSampleBtn").addEventListener("click", () => {
+    $("pasteInput").value = sampleData.join("\n");
+    const c = addRows(sampleData, false, true);
+    $("pasteFeedback").textContent = `Loaded ${c} sample rows`;
+    notify(`Loaded ${c} sample rows.`);
+  });
+  $("validateBtn").addEventListener("click", () => {
+    const vals = $("pasteInput").value.split(/\r?\n/);
+    const c = addRows(vals, false, true);
+    if (!c) { notify("Please paste at least one identifier."); return; }
+    $("pasteFeedback").textContent = `Validated ${c} rows`;
+    notify(`${c} rows validated.`);
+  });
+  $("appendBtn").addEventListener("click", () => {
+    const vals = $("pasteInput").value.split(/\r?\n/);
+    const c = addRows(vals, true, true);
+    if (!c) { notify("No non-empty rows to append."); return; }
+    $("pasteFeedback").textContent = `Appended ${c} rows`;
+    notify(`${c} rows appended.`);
+  });
+  $("clearBtn").addEventListener("click", () => {
+    records = []; expandedIds.clear(); activeStatusFilter = "all"; currentPage = 1; nextId = 1;
+    $("pasteInput").value = "";
+    $("searchInput").value = "";
+    $("typeFilter").value = "all";
+    $("pasteFeedback").textContent = "Cleared · Paste IDs or drop CSV/TXT";
+    setInputCollapsed(false);
+    render();
+    notify("Batch cleared.");
+  });
+
+  $("fileInput").addEventListener("change", e => { handleFile(e.target.files[0]); e.target.value = ""; });
+  const dropZone = $("dropZone");
+  ["dragenter","dragover"].forEach(ev => dropZone.addEventListener(ev, e => { e.preventDefault(); dropZone.classList.add("drop-active"); }));
+  ["dragleave","drop"].forEach(ev => dropZone.addEventListener(ev, e => { e.preventDefault(); dropZone.classList.remove("drop-active"); }));
+  dropZone.addEventListener("drop", e => handleFile(e.dataTransfer.files[0]));
+
+  document.querySelectorAll(".summary-pill").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const s = btn.dataset.status;
+      activeStatusFilter = (activeStatusFilter === s && s !== "all") ? "all" : s;
+      currentPage = 1;
+      render();
+    });
+  });
+
+  $("searchInput").addEventListener("input", () => { currentPage = 1; render(); });
+  $("typeFilter").addEventListener("change", () => { currentPage = 1; render(); });
+  $("sortOrder").addEventListener("change", () => { currentPage = 1; render(); });
+  $("pageSize").addEventListener("change", () => { currentPage = 1; render(); });
+  $("prevBtn").addEventListener("click", () => { currentPage--; render(); });
+  $("nextBtn").addEventListener("click", () => { currentPage++; render(); });
+
+  $("expandAllBtn").addEventListener("click", () => {
+    getFilteredAndSorted().forEach(r => expandedIds.add(r.id));
+    render();
+  });
+  $("collapseAllBtn").addEventListener("click", () => {
+    expandedIds.clear();
+    render();
+  });
+  $("copyVisibleBtn").addEventListener("click", () => {
+    const ids = getFilteredAndSorted().map(r => r.normalized).join("\n");
+    if (ids) copyText(ids);
+    else notify("No visible IDs to copy.");
+  });
+
+  // Help modal
+  const helpModal = $("helpModal");
+  $("helpBtn").addEventListener("click", () => { helpModal.classList.remove("hidden"); helpModal.classList.add("flex"); });
+  $("closeHelpBtn").addEventListener("click", () => { helpModal.classList.add("hidden"); helpModal.classList.remove("flex"); });
+  helpModal.addEventListener("click", e => {
+    if (e.target === helpModal) { helpModal.classList.add("hidden"); helpModal.classList.remove("flex"); }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
